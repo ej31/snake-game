@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #0a0a0a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #e0e0e0;
+      overflow: hidden;
+    }
+
+    .game-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 0 4px;
+    }
+
+    .score-board {
+      display: flex;
+      gap: 24px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .score-board span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .score-value {
+      color: #4ade80;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .high-score-value {
+      color: #facc15;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .level-value {
+      color: #60a5fa;
+      min-width: 20px;
+      text-align: right;
+    }
+
+    canvas {
+      border: 2px solid #333;
+      border-radius: 8px;
+      background: #111;
+      box-shadow: 0 0 40px rgba(74, 222, 128, 0.08);
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.75);
+      border-radius: 8px;
+      gap: 16px;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 32px;
+      color: #4ade80;
+      text-shadow: 0 0 20px rgba(74, 222, 128, 0.5);
+    }
+
+    .overlay h2 {
+      font-size: 24px;
+      color: #f87171;
+    }
+
+    .overlay p {
+      font-size: 16px;
+      color: #aaa;
+    }
+
+    .overlay .final-score {
+      font-size: 20px;
+      color: #facc15;
+    }
+
+    .canvas-container {
+      position: relative;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .controls kbd {
+      background: #222;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-family: inherit;
+      color: #aaa;
+    }
+
+    /* 모바일 터치 컨트롤 */
+    .touch-controls {
+      display: none;
+      grid-template-areas:
+        ". up ."
+        "left down right";
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(2, 64px);
+      gap: 4px;
+      margin-top: 8px;
+    }
+
+    .touch-btn {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 12px;
+      color: #aaa;
+      font-size: 28px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .touch-btn:active {
+      background: #2a2a2a;
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+
+    .touch-btn.up { grid-area: up; }
+    .touch-btn.down { grid-area: down; }
+    .touch-btn.left { grid-area: left; }
+    .touch-btn.right { grid-area: right; }
+
+    @media (hover: none) and (pointer: coarse) {
+      .touch-controls { display: grid; }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="header">
+      <div class="score-board">
+        <span>점수 <span class="score-value" id="score">0</span></span>
+        <span>최고 <span class="high-score-value" id="highScore">0</span></span>
+        <span>Lv <span class="level-value" id="level">1</span></span>
+      </div>
+    </div>
+
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="400" height="400"></canvas>
+      <div class="overlay" id="startOverlay">
+        <h1>Snake</h1>
+        <p>아무 키를 누르거나 화면을 터치하세요</p>
+      </div>
+      <div class="overlay hidden" id="gameOverOverlay">
+        <h2>Game Over</h2>
+        <p class="final-score" id="finalScore"></p>
+        <p>아무 키를 누르거나 화면을 터치하세요</p>
+      </div>
+      <div class="overlay hidden" id="pauseOverlay">
+        <h1>일시정지</h1>
+        <p>P 키로 다시 시작</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <span><kbd>←↑↓→</kbd> 이동</span>
+      <span><kbd>P</kbd> 일시정지</span>
+      <span><kbd>WASD</kbd> 이동</span>
+    </div>
+
+    <div class="touch-controls">
+      <button class="touch-btn up" data-dir="up">▲</button>
+      <button class="touch-btn left" data-dir="left">◀</button>
+      <button class="touch-btn down" data-dir="down">▼</button>
+      <button class="touch-btn right" data-dir="right">▶</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // --- 상수 ---
+      const GRID_SIZE = 20;
+      const CELL_SIZE = 20;
+      const CANVAS_SIZE = GRID_SIZE * CELL_SIZE;
+      const BASE_SPEED = 150;
+      const SPEED_INCREMENT = 10;
+      const MIN_SPEED = 50;
+      const POINTS_PER_FOOD = 10;
+      const LEVEL_UP_THRESHOLD = 50;
+      const SPECIAL_FOOD_CHANCE = 0.15;
+      const SPECIAL_FOOD_POINTS = 30;
+      const SPECIAL_FOOD_DURATION = 5000;
+      const HIGH_SCORE_KEY = 'snakeHighScore';
+
+      // 방향 벡터
+      const DIRECTIONS = Object.freeze({
+        up:    { x:  0, y: -1 },
+        down:  { x:  0, y:  1 },
+        left:  { x: -1, y:  0 },
+        right: { x:  1, y:  0 },
+      });
+
+      // 반대 방향 매핑
+      const OPPOSITE = Object.freeze({
+        up: 'down',
+        down: 'up',
+        left: 'right',
+        right: 'left',
+      });
+
+      // 키 매핑
+      const KEY_MAP = Object.freeze({
+        ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+        w: 'up', s: 'down', a: 'left', d: 'right',
+        W: 'up', S: 'down', A: 'left', D: 'right',
+      });
+
+      // --- 게임 상태 ---
+      const State = {
+        IDLE: 'idle',
+        PLAYING: 'playing',
+        PAUSED: 'paused',
+        GAME_OVER: 'gameOver',
+      };
+
+      // --- DOM 요소 ---
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const highScoreEl = document.getElementById('highScore');
+      const levelEl = document.getElementById('level');
+      const finalScoreEl = document.getElementById('finalScore');
+      const startOverlay = document.getElementById('startOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+
+      // --- 게임 변수 ---
+      let state = State.IDLE;
+      let snake = [];
+      let direction = 'right';
+      let nextDirection = 'right';
+      let food = null;
+      let specialFood = null;
+      let specialFoodTimer = null;
+      let score = 0;
+      let highScore = loadHighScore();
+      let level = 1;
+      let speed = BASE_SPEED;
+      let lastTick = 0;
+      let animationId = null;
+      let particles = [];
+      let inputQueue = [];
+
+      highScoreEl.textContent = highScore;
+
+      // --- 유틸리티 ---
+      function loadHighScore() {
+        try {
+          const stored = localStorage.getItem(HIGH_SCORE_KEY);
+          const parsed = Number(stored);
+          return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveHighScore(value) {
+        try {
+          localStorage.setItem(HIGH_SCORE_KEY, String(value));
+        } catch {
+          // 저장소 접근 불가 시 무시
+        }
+      }
+
+      function randomCell() {
+        return {
+          x: Math.floor(Math.random() * GRID_SIZE),
+          y: Math.floor(Math.random() * GRID_SIZE),
+        };
+      }
+
+      function cellsEqual(a, b) {
+        return a.x === b.x && a.y === b.y;
+      }
+
+      function isOccupied(cell) {
+        return snake.some(seg => cellsEqual(seg, cell));
+      }
+
+      function spawnFood() {
+        let pos;
+        let attempts = 0;
+        const maxAttempts = GRID_SIZE * GRID_SIZE;
+        do {
+          pos = randomCell();
+          attempts++;
+          if (attempts > maxAttempts) return null;
+        } while (
+          isOccupied(pos) ||
+          (specialFood && cellsEqual(pos, specialFood))
+        );
+        return pos;
+      }
+
+      function spawnSpecialFood() {
+        if (specialFood) return;
+        if (Math.random() > SPECIAL_FOOD_CHANCE) return;
+
+        let pos;
+        let attempts = 0;
+        const maxAttempts = GRID_SIZE * GRID_SIZE;
+        do {
+          pos = randomCell();
+          attempts++;
+          if (attempts > maxAttempts) return;
+        } while (
+          isOccupied(pos) ||
+          (food && cellsEqual(pos, food))
+        );
+
+        specialFood = pos;
+        specialFoodTimer = setTimeout(() => {
+          specialFood = null;
+          specialFoodTimer = null;
+        }, SPECIAL_FOOD_DURATION);
+      }
+
+      function clearSpecialFood() {
+        specialFood = null;
+        if (specialFoodTimer) {
+          clearTimeout(specialFoodTimer);
+          specialFoodTimer = null;
+        }
+      }
+
+      // --- 파티클 이펙트 ---
+      function emitParticles(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: x * CELL_SIZE + CELL_SIZE / 2,
+            y: y * CELL_SIZE + CELL_SIZE / 2,
+            vx: (Math.random() - 0.5) * 4,
+            vy: (Math.random() - 0.5) * 4,
+            life: 1,
+            decay: 0.02 + Math.random() * 0.03,
+            size: 2 + Math.random() * 3,
+            color,
+          });
+        }
+      }
+
+      function updateParticles() {
+        particles = particles.filter(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= p.decay;
+          return p.life > 0;
+        });
+      }
+
+      function drawParticles() {
+        for (const p of particles) {
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // --- 게임 로직 ---
+      function initGame() {
+        const mid = Math.floor(GRID_SIZE / 2);
+        snake = [
+          { x: mid, y: mid },
+          { x: mid - 1, y: mid },
+          { x: mid - 2, y: mid },
+        ];
+        direction = 'right';
+        nextDirection = 'right';
+        score = 0;
+        level = 1;
+        speed = BASE_SPEED;
+        particles = [];
+        inputQueue = [];
+        clearSpecialFood();
+        food = spawnFood();
+
+        scoreEl.textContent = '0';
+        levelEl.textContent = '1';
+      }
+
+      function updateLevel() {
+        const newLevel = Math.floor(score / LEVEL_UP_THRESHOLD) + 1;
+        if (newLevel !== level) {
+          level = newLevel;
+          speed = Math.max(MIN_SPEED, BASE_SPEED - (level - 1) * SPEED_INCREMENT);
+          levelEl.textContent = level;
+        }
+      }
+
+      function moveSnake() {
+        // 입력 큐에서 유효한 방향 꺼내기
+        while (inputQueue.length > 0) {
+          const candidate = inputQueue.shift();
+          if (candidate !== OPPOSITE[direction]) {
+            nextDirection = candidate;
+            break;
+          }
+        }
+
+        direction = nextDirection;
+        const dir = DIRECTIONS[direction];
+        const head = snake[0];
+        const newHead = {
+          x: head.x + dir.x,
+          y: head.y + dir.y,
+        };
+
+        // 벽 충돌 검사
+        if (
+          newHead.x < 0 || newHead.x >= GRID_SIZE ||
+          newHead.y < 0 || newHead.y >= GRID_SIZE
+        ) {
+          return gameOver();
+        }
+
+        // 자기 자신 충돌 검사 (마지막 세그먼트 제외 - 이동으로 사라지므로)
+        const willGrow = (food && cellsEqual(newHead, food)) ||
+                         (specialFood && cellsEqual(newHead, specialFood));
+
+        for (let i = 0; i < snake.length - (willGrow ? 0 : 1); i++) {
+          if (cellsEqual(newHead, snake[i])) {
+            return gameOver();
+          }
+        }
+
+        // 새로운 뱀 생성 (불변 패턴)
+        snake = [newHead, ...snake];
+
+        // 음식 섭취
+        if (food && cellsEqual(newHead, food)) {
+          score += POINTS_PER_FOOD;
+          scoreEl.textContent = score;
+          emitParticles(food.x, food.y, '#4ade80', 8);
+          food = spawnFood();
+          updateLevel();
+          spawnSpecialFood();
+        } else if (specialFood && cellsEqual(newHead, specialFood)) {
+          score += SPECIAL_FOOD_POINTS;
+          scoreEl.textContent = score;
+          emitParticles(specialFood.x, specialFood.y, '#facc15', 12);
+          clearSpecialFood();
+          updateLevel();
+        } else {
+          snake = snake.slice(0, -1);
+        }
+      }
+
+      function gameOver() {
+        state = State.GAME_OVER;
+
+        if (score > highScore) {
+          highScore = score;
+          highScoreEl.textContent = highScore;
+          saveHighScore(highScore);
+        }
+
+        finalScoreEl.textContent = `점수: ${score}`;
+        gameOverOverlay.classList.remove('hidden');
+
+        if (animationId) {
+          cancelAnimationFrame(animationId);
+          animationId = null;
+        }
+      }
+
+      // --- 렌더링 ---
+      function drawGrid() {
+        ctx.strokeStyle = '#1a1a1a';
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i <= GRID_SIZE; i++) {
+          const pos = i * CELL_SIZE;
+          ctx.beginPath();
+          ctx.moveTo(pos, 0);
+          ctx.lineTo(pos, CANVAS_SIZE);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, pos);
+          ctx.lineTo(CANVAS_SIZE, pos);
+          ctx.stroke();
+        }
+      }
+
+      function drawSnake() {
+        for (let i = snake.length - 1; i >= 0; i--) {
+          const seg = snake[i];
+          const t = i / snake.length;
+          const x = seg.x * CELL_SIZE;
+          const y = seg.y * CELL_SIZE;
+          const padding = 1;
+
+          if (i === 0) {
+            // 머리
+            ctx.fillStyle = '#4ade80';
+            ctx.shadowColor = '#4ade80';
+            ctx.shadowBlur = 8;
+            roundRect(x + padding, y + padding, CELL_SIZE - padding * 2, CELL_SIZE - padding * 2, 5);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // 눈
+            drawEyes(seg);
+          } else {
+            // 몸통 - 그라데이션
+            const green = Math.round(180 - t * 80);
+            ctx.fillStyle = `rgb(40, ${green}, 60)`;
+            roundRect(x + padding, y + padding, CELL_SIZE - padding * 2, CELL_SIZE - padding * 2, 4);
+            ctx.fill();
+          }
+        }
+      }
+
+      function drawEyes(head) {
+        const dir = DIRECTIONS[direction];
+        const cx = head.x * CELL_SIZE + CELL_SIZE / 2;
+        const cy = head.y * CELL_SIZE + CELL_SIZE / 2;
+        const eyeOffset = 4;
+        const eyeSize = 2.5;
+
+        let eye1, eye2;
+        if (dir.x !== 0) {
+          // 좌우 이동
+          const ex = cx + dir.x * 4;
+          eye1 = { x: ex, y: cy - eyeOffset };
+          eye2 = { x: ex, y: cy + eyeOffset };
+        } else {
+          // 상하 이동
+          const ey = cy + dir.y * 4;
+          eye1 = { x: cx - eyeOffset, y: ey };
+          eye2 = { x: cx + eyeOffset, y: ey };
+        }
+
+        ctx.fillStyle = '#111';
+        ctx.beginPath();
+        ctx.arc(eye1.x, eye1.y, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(eye2.x, eye2.y, eyeSize, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawFood() {
+        if (!food) return;
+        const x = food.x * CELL_SIZE + CELL_SIZE / 2;
+        const y = food.y * CELL_SIZE + CELL_SIZE / 2;
+        const pulse = 1 + Math.sin(Date.now() * 0.005) * 0.15;
+        const radius = (CELL_SIZE / 2 - 2) * pulse;
+
+        ctx.fillStyle = '#f87171';
+        ctx.shadowColor = '#f87171';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      function drawSpecialFood() {
+        if (!specialFood) return;
+        const x = specialFood.x * CELL_SIZE + CELL_SIZE / 2;
+        const y = specialFood.y * CELL_SIZE + CELL_SIZE / 2;
+        const pulse = 1 + Math.sin(Date.now() * 0.008) * 0.2;
+        const radius = (CELL_SIZE / 2 - 1) * pulse;
+        const rotation = Date.now() * 0.003;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+
+        // 별 모양
+        ctx.fillStyle = '#facc15';
+        ctx.shadowColor = '#facc15';
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const angle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+          const method = i === 0 ? 'moveTo' : 'lineTo';
+          ctx[method](Math.cos(angle) * radius, Math.sin(angle) * radius);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+        drawGrid();
+        drawFood();
+        drawSpecialFood();
+        drawSnake();
+        updateParticles();
+        drawParticles();
+      }
+
+      // --- 게임 루프 ---
+      function gameLoop(timestamp) {
+        if (state !== State.PLAYING) return;
+
+        animationId = requestAnimationFrame(gameLoop);
+
+        if (timestamp - lastTick >= speed) {
+          lastTick = timestamp;
+          moveSnake();
+          if (state !== State.PLAYING) return;
+        }
+
+        render();
+      }
+
+      function startGame() {
+        initGame();
+        state = State.PLAYING;
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        lastTick = performance.now();
+        animationId = requestAnimationFrame(gameLoop);
+      }
+
+      function togglePause() {
+        if (state === State.PLAYING) {
+          state = State.PAUSED;
+          pauseOverlay.classList.remove('hidden');
+          if (animationId) {
+            cancelAnimationFrame(animationId);
+            animationId = null;
+          }
+        } else if (state === State.PAUSED) {
+          state = State.PLAYING;
+          pauseOverlay.classList.add('hidden');
+          lastTick = performance.now();
+          animationId = requestAnimationFrame(gameLoop);
+        }
+      }
+
+      // --- 입력 처리 ---
+      function handleDirection(dir) {
+        if (state !== State.PLAYING) return;
+        // 입력 큐에 추가 (최대 2개)
+        if (inputQueue.length < 2) {
+          inputQueue.push(dir);
+        }
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'p' || e.key === 'P') {
+          if (state === State.PLAYING || state === State.PAUSED) {
+            e.preventDefault();
+            togglePause();
+          }
+          return;
+        }
+
+        if (state === State.IDLE || state === State.GAME_OVER) {
+          e.preventDefault();
+          startGame();
+          return;
+        }
+
+        const dir = KEY_MAP[e.key];
+        if (dir) {
+          e.preventDefault();
+          handleDirection(dir);
+        }
+      });
+
+      // 터치 버튼
+      document.querySelectorAll('.touch-btn').forEach(btn => {
+        btn.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          const dir = btn.dataset.dir;
+
+          if (state === State.IDLE || state === State.GAME_OVER) {
+            startGame();
+            return;
+          }
+
+          if (dir) {
+            handleDirection(dir);
+          }
+        });
+      });
+
+      // 캔버스 터치로 게임 시작
+      canvas.addEventListener('touchstart', (e) => {
+        if (state === State.IDLE || state === State.GAME_OVER) {
+          e.preventDefault();
+          startGame();
+        }
+      });
+
+      // 스와이프 지원
+      let touchStartX = 0;
+      let touchStartY = 0;
+      const SWIPE_THRESHOLD = 30;
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (state !== State.PLAYING) return;
+        const touch = e.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+      });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        if (state !== State.PLAYING) return;
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+
+        if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          handleDirection(dx > 0 ? 'right' : 'left');
+        } else {
+          handleDirection(dy > 0 ? 'down' : 'up');
+        }
+      });
+
+      // 초기 렌더링
+      render();
+    })();
+  </script>
+</body>
+</html>
